@@ -11,7 +11,11 @@ const INITIAL_DATA = {
       phase: '1 — arrival and settling in Nerja',
       location: 'Nerja, Spain (white Airbnb, sea-view balcony, Burriana Beach)',
       status: 'active',
-      notes: 'Not rich, freelance content work. Public SFW/soft first. Face lock: honey-blonde wavy hair, green eyes, light freckles, gold hoops.',
+      voice: 'Casual young British / London accent',
+      faceLock: 'honey-blonde wavy hair, green eyes, light freckles, gold hoops, natural skin',
+      faceLockImages: [] as string[],
+      notes: 'Not rich, freelance content work. Public SFW/soft first.',
+      platforms: 'IG @Sophie_Laurent_X · Fanvue · Buffer (IG+X) · Metricool (FB+TikTok+Threads)',
     },
     {
       id: 'leah',
@@ -20,7 +24,11 @@ const INITIAL_DATA = {
       phase: 'Initial',
       location: 'Manchester, small rented flat',
       status: 'active',
-      notes: 'Medium brown hair in two low messy pigtails, green-hazel eyes, light freckles. Cosy gamer / girl next door. Paid niche: shy gamer girlfriend / GFE.',
+      voice: 'Soft British, girl-next-door',
+      faceLock: 'Medium brown hair in two low messy pigtails with face-framing strands, green-hazel eyes, light freckles, soft oval face',
+      faceLockImages: [] as string[],
+      notes: 'Cosy gamer / girl next door. Paid niche: shy gamer girlfriend / GFE.',
+      platforms: 'TBD',
     },
     {
       id: 'victoria',
@@ -29,7 +37,11 @@ const INITIAL_DATA = {
       phase: 'Initial',
       location: 'Brighton, two-bed flat, seafront',
       status: 'active',
-      notes: 'Long straight light-to-medium brown hair with highlights. Grey-blue eyes. Curvy, mature features. Divorced, dating again. Public: SFW/soft tease. Fanvue: lingerie, explicit, PPV.',
+      voice: 'Confident, classy, lightly flirty British',
+      faceLock: 'Long straight light-to-medium brown hair with lighter highlights, grey-blue eyes, soft oval face, defined cheekbones, warm smile lines',
+      faceLockImages: [] as string[],
+      notes: 'Divorced, dating again. Public: SFW/soft tease. Fanvue: lingerie, explicit, PPV.',
+      platforms: 'TBD',
     },
   ],
   sets: [
@@ -50,6 +62,12 @@ const INITIAL_DATA = {
     { id: 'leah-profile', avatar_id: 'leah', type: 'profile', content: '22yo British, Manchester. Medium brown hair in two low messy pigtails with face-framing strands, green-hazel eyes, light freckles, soft oval face. Soft slightly curvy girl-next-door.', version: '2026-11-25' },
     { id: 'victoria-profile', avatar_id: 'victoria', type: 'profile', content: '45yo British glam. Long straight light-to-medium brown hair with lighter highlights, grey-blue eyes, soft oval face, defined cheekbones, warm smile lines. Curvy large bust, ~5\'6".', version: '2026-11-25' },
   ],
+  links: [
+    { id: 'sophie-ig', avatar_id: 'sophie', label: 'Instagram', url: 'https://instagram.com/Sophie_Laurent_X', note: 'Main funnel' },
+    { id: 'sophie-drive', avatar_id: 'sophie', label: 'Drive root', url: '', note: 'Avatar/Sophie folder' },
+    { id: 'buffer', avatar_id: 'global', label: 'Buffer', url: 'https://buffer.com', note: 'IG + X' },
+    { id: 'metricool', avatar_id: 'global', label: 'Metricool', url: 'https://metricool.com', note: 'FB + TikTok + Threads' },
+  ],
 };
 
 type Data = typeof INITIAL_DATA;
@@ -62,7 +80,21 @@ export default function Home() {
   useEffect(() => {
     const saved = localStorage.getItem('avatar-hq');
     if (saved) {
-      try { setData(JSON.parse(saved)); } catch {}
+      try {
+        const parsed = JSON.parse(saved);
+        // Merge so new fields exist
+        const merged = {
+          ...INITIAL_DATA,
+          ...parsed,
+          avatars: (parsed.avatars || INITIAL_DATA.avatars).map((a: any) => ({
+            ...INITIAL_DATA.avatars.find((ia) => ia.id === a.id) || {},
+            ...a,
+            faceLockImages: a.faceLockImages || [],
+          })),
+          links: parsed.links || INITIAL_DATA.links,
+        };
+        setData(merged);
+      } catch {}
     }
     setLoaded(true);
   }, []);
@@ -71,7 +103,7 @@ export default function Home() {
     if (loaded) localStorage.setItem('avatar-hq', JSON.stringify(data));
   }, [data, loaded]);
 
-  const pages = ['Overview', 'Avatars', 'Sets', 'Calendar', 'Prompts'];
+  const pages = ['Overview', 'Avatars', 'Sets', 'Calendar', 'Prompts', 'Links'];
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -101,6 +133,7 @@ export default function Home() {
           {page === 'Sets' && <Sets data={data} setData={setData} />}
           {page === 'Calendar' && <Calendar data={data} setData={setData} />}
           {page === 'Prompts' && <Prompts data={data} setData={setData} />}
+          {page === 'Links' && <Links data={data} setData={setData} />}
         </main>
       </div>
     </div>
@@ -115,8 +148,10 @@ function Overview({ data }: { data: Data }) {
         {data.avatars.map((a) => {
           const sets = data.sets.filter((s) => s.avatar_id === a.id).length;
           const cal = data.calendar.filter((c) => c.avatar_id === a.id).length;
+          const img = a.faceLockImages?.[0];
           return (
             <div key={a.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
+              {img && <img src={img} alt="" className="w-full h-32 object-cover rounded-md mb-3" />}
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-medium">{a.name}</h3>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">{a.status}</span>
@@ -129,7 +164,7 @@ function Overview({ data }: { data: Data }) {
         })}
       </div>
       <div className="text-sm text-zinc-500">
-        {data.avatars.length} avatars · {data.sets.length} sets · {data.calendar.length} calendar items · {data.prompts.length} prompts
+        {data.avatars.length} avatars · {data.sets.length} sets · {data.calendar.length} calendar items · {data.prompts.length} prompts · {data.links?.length || 0} links
       </div>
     </div>
   );
@@ -137,14 +172,27 @@ function Overview({ data }: { data: Data }) {
 
 function Avatars({ data, setData }: { data: Data; setData: (d: Data) => void }) {
   const [selected, setSelected] = useState(data.avatars[0]?.id || '');
+  const [newImageUrl, setNewImageUrl] = useState('');
   const avatar = data.avatars.find((a) => a.id === selected);
   if (!avatar) return null;
 
-  const update = (field: string, value: string) => {
+  const update = (field: string, value: any) => {
     setData({
       ...data,
       avatars: data.avatars.map((a) => (a.id === selected ? { ...a, [field]: value } : a)),
     });
+  };
+
+  const addImage = () => {
+    if (!newImageUrl.trim()) return;
+    const imgs = [...(avatar.faceLockImages || []), newImageUrl.trim()];
+    update('faceLockImages', imgs);
+    setNewImageUrl('');
+  };
+
+  const removeImage = (idx: number) => {
+    const imgs = (avatar.faceLockImages || []).filter((_, i) => i !== idx);
+    update('faceLockImages', imgs);
   };
 
   return (
@@ -160,31 +208,73 @@ function Avatars({ data, setData }: { data: Data; setData: (d: Data) => void }) 
         ))}
       </select>
 
-      <div className="space-y-4 max-w-xl">
-        <Field label="Phase" value={avatar.phase} onChange={(v) => update('phase', v)} />
-        <Field label="Location" value={avatar.location} onChange={(v) => update('location', v)} />
-        <div>
-          <label className="block text-xs text-zinc-500 mb-1">Status</label>
-          <select
-            value={avatar.status}
-            onChange={(e) => update('status', e.target.value)}
-            className="w-full bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm"
-          >
-            <option>active</option>
-            <option>paused</option>
-            <option>archived</option>
-          </select>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="space-y-4">
+          <Field label="Name" value={avatar.name} onChange={(v) => update('name', v)} />
+          <Field label="Age" value={String(avatar.age)} onChange={(v) => update('age', Number(v) || 0)} />
+          <Field label="Phase" value={avatar.phase} onChange={(v) => update('phase', v)} />
+          <Field label="Location" value={avatar.location} onChange={(v) => update('location', v)} />
+          <Field label="Voice" value={avatar.voice || ''} onChange={(v) => update('voice', v)} />
+          <Field label="Platforms" value={avatar.platforms || ''} onChange={(v) => update('platforms', v)} />
+          <div>
+            <label className="block text-xs text-zinc-500 mb-1">Status</label>
+            <select
+              value={avatar.status}
+              onChange={(e) => update('status', e.target.value)}
+              className="w-full bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm"
+            >
+              <option>active</option>
+              <option>paused</option>
+              <option>archived</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-zinc-500 mb-1">Face lock (text)</label>
+            <textarea
+              value={avatar.faceLock || ''}
+              onChange={(e) => update('faceLock', e.target.value)}
+              rows={3}
+              className="w-full bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-zinc-500 mb-1">Notes</label>
+            <textarea
+              value={avatar.notes}
+              onChange={(e) => update('notes', e.target.value)}
+              rows={3}
+              className="w-full bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm"
+            />
+          </div>
+          <p className="text-xs text-zinc-500">Changes auto-save in this browser.</p>
         </div>
+
         <div>
-          <label className="block text-xs text-zinc-500 mb-1">Notes</label>
-          <textarea
-            value={avatar.notes}
-            onChange={(e) => update('notes', e.target.value)}
-            rows={4}
-            className="w-full bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm"
-          />
+          <h3 className="text-sm font-medium mb-3">Face lock images</h3>
+          <div className="space-y-3">
+            {(avatar.faceLockImages || []).map((url, idx) => (
+              <div key={idx} className="flex items-start gap-3 bg-zinc-900 border border-zinc-800 rounded-lg p-3">
+                <img src={url} alt="" className="w-20 h-20 object-cover rounded" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-zinc-400 truncate">{url}</p>
+                  <button onClick={() => removeImage(idx)} className="text-xs text-red-400 mt-1">Remove</button>
+                </div>
+              </div>
+            ))}
+            {(avatar.faceLockImages || []).length === 0 && (
+              <p className="text-sm text-zinc-500">No face lock images yet. Paste a URL below (Drive share link, imgur, etc.).</p>
+            )}
+          </div>
+          <div className="flex gap-2 mt-4">
+            <input
+              value={newImageUrl}
+              onChange={(e) => setNewImageUrl(e.target.value)}
+              placeholder="https://... image URL"
+              className="flex-1 bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm"
+            />
+            <button onClick={addImage} className="bg-white text-black text-sm px-3 py-2 rounded-md">Add</button>
+          </div>
         </div>
-        <p className="text-xs text-zinc-500">Changes auto-save in this browser.</p>
       </div>
     </div>
   );
@@ -293,6 +383,51 @@ function Prompts({ data, setData }: { data: Data; setData: (d: Data) => void }) 
             <p className="text-sm text-zinc-300">{p.content}</p>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function Links({ data, setData }: { data: Data; setData: (d: Data) => void }) {
+  const [form, setForm] = useState({ avatar_id: 'global', label: '', url: '', note: '' });
+
+  const add = () => {
+    if (!form.label || !form.url) return;
+    const item = { ...form, id: `${form.avatar_id}-${Date.now()}` };
+    setData({ ...data, links: [...(data.links || []), item] });
+    setForm({ avatar_id: 'global', label: '', url: '', note: '' });
+  };
+
+  const remove = (id: string) => {
+    setData({ ...data, links: (data.links || []).filter((l) => l.id !== id) });
+  };
+
+  return (
+    <div>
+      <h2 className="text-2xl font-medium mb-4">Links</h2>
+      <div className="space-y-2 mb-8">
+        {(data.links || []).map((l) => (
+          <div key={l.id} className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg p-3">
+            <div>
+              <a href={l.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-blue-400 hover:underline">{l.label}</a>
+              <div className="text-xs text-zinc-500">{l.avatar_id} {l.note && `· ${l.note}`}</div>
+            </div>
+            <button onClick={() => remove(l.id)} className="text-xs text-red-400">Remove</button>
+          </div>
+        ))}
+        {(data.links || []).length === 0 && <p className="text-zinc-500 text-sm">No links yet.</p>}
+      </div>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 max-w-md space-y-3">
+        <h3 className="text-sm font-medium">Add link</h3>
+        <select value={form.avatar_id} onChange={(e) => setForm({ ...form, avatar_id: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm">
+          <option value="global">Global</option>
+          {data.avatars.map((a) => <option key={a.id} value={a.id}>{a.id}</option>)}
+        </select>
+        <input placeholder="Label" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <input placeholder="https://..." value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <input placeholder="Note (optional)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <button onClick={add} className="bg-white text-black text-sm px-4 py-1.5 rounded-md font-medium">Add</button>
       </div>
     </div>
   );
