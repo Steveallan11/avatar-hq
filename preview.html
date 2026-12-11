@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Avatar HQ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #09090b; color: #fafafa; }
+</style>
+</head>
+<body class="font-sans">
+<div id="app"></div>
+<script>
+const INITIAL = {
+  avatars: [
+    { id: 'sophie', name: 'Sophie Laurent', phase: '1 — arrival and settling in Nerja', location: 'Nerja, Spain (white Airbnb, sea-view balcony)', status: 'active', notes: 'Not rich, freelance. Public SFW/soft first. Face: honey-blonde wavy, green eyes, freckles, gold hoops.' },
+    { id: 'leah', name: 'Leah Bates', phase: 'Initial', location: 'Manchester, small rented flat', status: 'active', notes: 'Brown pigtails, green-hazel eyes, freckles. Cosy gamer / girl next door. Paid: shy gamer GFE.' },
+    { id: 'victoria', name: 'Victoria Lane', phase: 'Initial', location: 'Brighton, seafront flat', status: 'active', notes: '45yo glam. Long brown hair with highlights, grey-blue eyes. Confident, classy. Public SFW/soft, Fanvue lingerie/PPV.' }
+  ],
+  sets: [
+    { id: 'sophie-frosted-shower', avatar_id: 'sophie', slug: 'frosted-shower', temperature: 'Fanvue PPV', status: 'in progress', description: 'Nude behind wet slightly-frosted shower door. Shot 2: back to camera, bent over, ass on glass.', created: '2026-09-23' }
+  ],
+  calendar: [],
+  prompts: [
+    { avatar_id: 'sophie', type: 'face', content: 'honey-blonde wavy hair, green eyes, light freckles, gold hoops, natural skin', version: '2026-10-22' },
+    { avatar_id: 'leah', type: 'profile', content: '22yo British, Manchester. Medium brown two low messy pigtails, green-hazel eyes, light freckles.', version: '2026-11-25' },
+    { avatar_id: 'victoria', type: 'profile', content: '45yo British glam. Long straight light-to-medium brown with highlights, grey-blue eyes, soft oval face, smile lines.', version: '2026-11-25' }
+  ]
+};
+
+let data = JSON.parse(localStorage.getItem('avatar-hq') || JSON.stringify(INITIAL));
+let page = 'Overview';
+
+function save() { localStorage.setItem('avatar-hq', JSON.stringify(data)); }
+
+function render() {
+  const pages = ['Overview','Avatars','Sets','Calendar','Prompts'];
+  document.getElementById('app').innerHTML = `
+    <header class="border-b border-zinc-800 px-6 py-4 flex justify-between items-center">
+      <h1 class="text-xl font-semibold">Avatar HQ</h1>
+      <span class="text-xs text-zinc-500">Sophie · Leah · Victoria</span>
+    </header>
+    <div class="flex">
+      <aside class="w-48 border-r border-zinc-800 min-h-screen p-4 space-y-1">
+        ${pages.map(p => `<button onclick="setPage('${p}')" class="w-full text-left px-3 py-2 rounded text-sm ${page===p?'bg-zinc-800':'text-zinc-400 hover:bg-zinc-900'}">${p}</button>`).join('')}
+      </aside>
+      <main class="flex-1 p-6 max-w-4xl">${renderPage()}</main>
+    </div>
+  `;
+}
+
+function setPage(p) { page = p; render(); }
+
+function renderPage() {
+  if (page === 'Overview') return `
+    <h2 class="text-2xl mb-6">Overview</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      ${data.avatars.map(a => `
+        <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
+          <div class="flex justify-between mb-2"><h3 class="font-medium">${a.name}</h3><span class="text-xs bg-zinc-800 px-2 py-0.5 rounded-full">${a.status}</span></div>
+          <p class="text-sm text-zinc-400">${a.phase}</p>
+          <p class="text-sm text-zinc-500 mt-1">${a.location}</p>
+          <div class="text-xs text-zinc-500 mt-3">Sets ${data.sets.filter(s=>s.avatar_id===a.id).length}</div>
+        </div>
+      `).join('')}
+    </div>`;
+
+  if (page === 'Avatars') {
+    const sel = data.avatars[0]?.id;
+    return `
+      <h2 class="text-2xl mb-4">Avatars</h2>
+      <select id="avsel" onchange="selectAv(this.value)" class="bg-zinc-900 border border-zinc-700 rounded px-3 py-2 mb-4 text-sm">
+        ${data.avatars.map(a=>`<option value="${a.id}">${a.name}</option>`).join('')}
+      </select>
+      <div id="avform"></div>`;
+  }
+
+  if (page === 'Sets') return `
+    <h2 class="text-2xl mb-4">Sets</h2>
+    <div class="space-y-3">
+      ${data.sets.map(s => `
+        <div class="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+          <div class="font-medium">${s.avatar_id} — ${s.slug}</div>
+          <div class="text-sm text-zinc-400">${s.temperature} · ${s.status}</div>
+          <p class="text-sm mt-2">${s.description}</p>
+        </div>
+      `).join('')}
+    </div>`;
+
+  if (page === 'Calendar') return `
+    <h2 class="text-2xl mb-4">Calendar</h2>
+    ${data.calendar.length ? data.calendar.map(c=>`<div class="text-sm py-2 border-b border-zinc-800">${c.date} · ${c.avatar_id} · ${c.platform} · ${c.content_type}</div>`).join('') : '<p class="text-zinc-500 text-sm">No items yet.</p>'}
+    <div class="mt-6 bg-zinc-900 border border-zinc-800 rounded-lg p-4 max-w-sm space-y-2">
+      <input id="cdate" type="date" class="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm">
+      <select id="cplat" class="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-sm"><option>Instagram</option><option>TikTok</option><option>Fanvue</option></select>
+      <button onclick="addCal()" class="bg-white text-black text-sm px-3 py-1 rounded">Add</button>
+    </div>`;
+
+  if (page === 'Prompts') return `
+    <h2 class="text-2xl mb-4">Prompts</h2>
+    <div class="space-y-3">
+      ${data.prompts.map(p=>`<div class="bg-zinc-900 border border-zinc-800 rounded-lg p-4"><div class="text-sm font-medium">${p.avatar_id} — ${p.type}</div><p class="text-sm text-zinc-300 mt-1">${p.content}</p></div>`).join('')}
+    </div>`;
+
+  return '';
+}
+
+function selectAv(id) {
+  const a = data.avatars.find(x=>x.id===id);
+  document.getElementById('avform').innerHTML = `
+    <div class="space-y-3 max-w-md">
+      <input value="${a.phase}" onchange="upd('${id}','phase',this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-sm" placeholder="Phase">
+      <input value="${a.location}" onchange="upd('${id}','location',this.value)" class="w-full bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-sm" placeholder="Location">
+      <textarea onchange="upd('${id}','notes',this.value)" rows="3" class="w-full bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-sm">${a.notes}</textarea>
+      <p class="text-xs text-zinc-500">Auto-saves in this browser</p>
+    </div>`;
+}
+
+function upd(id, field, val) {
+  const a = data.avatars.find(x=>x.id===id);
+  if (a) a[field] = val;
+  save();
+}
+
+function addCal() {
+  const date = document.getElementById('cdate').value;
+  const platform = document.getElementById('cplat').value;
+  if (!date) return;
+  data.calendar.push({ date, avatar_id: 'sophie', platform, content_type: 'Reel', id: Date.now() });
+  save();
+  render();
+}
+
+render();
+// auto-select first avatar form
+setTimeout(() => { if (page==='Avatars') selectAv(data.avatars[0].id); }, 0);
+</script>
+</body>
+</html>
