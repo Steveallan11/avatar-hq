@@ -52,11 +52,23 @@ const INITIAL_DATA = {
       temperature: 'Fanvue PPV',
       status: 'in progress',
       description: 'Sophie nude behind wet slightly-frosted shower door, camera outside looking in. Shot 2: full back to camera, bent over, ass on glass.',
-      drive_folder: 'TBD',
+      drive_folder: '',
       created: '2026-09-23',
     },
   ],
-  calendar: [] as any[],
+  calendar: [
+    {
+      id: 'example-sophie-ig',
+      avatar_id: 'sophie',
+      date: new Date().toISOString().slice(0, 10),
+      platform: 'Instagram',
+      content_type: 'Reel',
+      caption: 'morning balcony view · still settling in',
+      media_url: '',
+      status: 'idea',
+      notes: '',
+    },
+  ] as any[],
   prompts: [
     { id: 'sophie-face-lock', avatar_id: 'sophie', type: 'face', content: 'honey-blonde wavy hair, green eyes, light freckles, gold hoops, natural skin', version: '2026-10-22' },
     { id: 'leah-profile', avatar_id: 'leah', type: 'profile', content: '22yo British, Manchester. Medium brown hair in two low messy pigtails with face-framing strands, green-hazel eyes, light freckles, soft oval face. Soft slightly curvy girl-next-door.', version: '2026-11-25' },
@@ -68,6 +80,7 @@ const INITIAL_DATA = {
     { id: 'buffer', avatar_id: 'global', label: 'Buffer', url: 'https://buffer.com', note: 'IG + X' },
     { id: 'metricool', avatar_id: 'global', label: 'Metricool', url: 'https://metricool.com', note: 'FB + TikTok + Threads' },
   ],
+  vault: [] as any[],
 };
 
 type Data = typeof INITIAL_DATA;
@@ -82,7 +95,6 @@ export default function Home() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Merge so new fields exist
         const merged = {
           ...INITIAL_DATA,
           ...parsed,
@@ -92,6 +104,8 @@ export default function Home() {
             faceLockImages: a.faceLockImages || [],
           })),
           links: parsed.links || INITIAL_DATA.links,
+          vault: parsed.vault || [],
+          calendar: parsed.calendar || [],
         };
         setData(merged);
       } catch {}
@@ -103,7 +117,7 @@ export default function Home() {
     if (loaded) localStorage.setItem('avatar-hq', JSON.stringify(data));
   }, [data, loaded]);
 
-  const pages = ['Overview', 'Avatars', 'Sets', 'Calendar', 'Prompts', 'Links'];
+  const pages = ['Overview', 'Avatars', 'Sets', 'Calendar', 'Vault', 'Prompts', 'Links'];
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -132,6 +146,7 @@ export default function Home() {
           {page === 'Avatars' && <Avatars data={data} setData={setData} />}
           {page === 'Sets' && <Sets data={data} setData={setData} />}
           {page === 'Calendar' && <Calendar data={data} setData={setData} />}
+          {page === 'Vault' && <Vault data={data} setData={setData} />}
           {page === 'Prompts' && <Prompts data={data} setData={setData} />}
           {page === 'Links' && <Links data={data} setData={setData} />}
         </main>
@@ -141,6 +156,9 @@ export default function Home() {
 }
 
 function Overview({ data }: { data: Data }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const todays = data.calendar.filter((c) => c.date === today);
+
   return (
     <div>
       <h2 className="text-2xl font-medium mb-6">Overview</h2>
@@ -163,8 +181,20 @@ function Overview({ data }: { data: Data }) {
           );
         })}
       </div>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 mb-6">
+        <h3 className="font-medium mb-3">Today</h3>
+        {todays.length === 0 && <p className="text-sm text-zinc-500">Nothing scheduled for today.</p>}
+        {todays.map((c) => (
+          <div key={c.id} className="text-sm py-1 border-b border-zinc-800 last:border-0">
+            {c.avatar_id} · {c.platform} · {c.content_type} · <span className="text-zinc-400">{c.status}</span>
+            {c.caption && <div className="text-xs text-zinc-500 mt-0.5">{c.caption.slice(0, 80)}{c.caption.length > 80 ? '…' : ''}</div>}
+          </div>
+        ))}
+      </div>
+
       <div className="text-sm text-zinc-500">
-        {data.avatars.length} avatars · {data.sets.length} sets · {data.calendar.length} calendar items · {data.prompts.length} prompts · {data.links?.length || 0} links
+        {data.avatars.length} avatars · {data.sets.length} sets · {data.calendar.length} calendar · {data.vault?.length || 0} vault · {data.prompts.length} prompts · {data.links?.length || 0} links
       </div>
     </div>
   );
@@ -262,7 +292,7 @@ function Avatars({ data, setData }: { data: Data; setData: (d: Data) => void }) 
               </div>
             ))}
             {(avatar.faceLockImages || []).length === 0 && (
-              <p className="text-sm text-zinc-500">No face lock images yet. Paste a URL below (Drive share link, imgur, etc.).</p>
+              <p className="text-sm text-zinc-500">No face lock images yet. Paste a URL below.</p>
             )}
           </div>
           <div className="flex gap-2 mt-4">
@@ -311,6 +341,7 @@ function Sets({ data, setData }: { data: Data; setData: (d: Data) => void }) {
                 <div className="font-medium">{s.avatar_id} — {s.slug}</div>
                 <div className="text-sm text-zinc-400">{s.temperature} · {s.created}</div>
                 <p className="text-sm mt-2 text-zinc-300">{s.description}</p>
+                {s.drive_folder && <p className="text-xs text-zinc-500 mt-1">Drive: {s.drive_folder}</p>}
               </div>
               <select
                 value={s.status}
@@ -331,30 +362,93 @@ function Sets({ data, setData }: { data: Data; setData: (d: Data) => void }) {
 }
 
 function Calendar({ data, setData }: { data: Data; setData: (d: Data) => void }) {
-  const [form, setForm] = useState({ avatar_id: 'sophie', date: '', platform: 'Instagram', content_type: 'Reel', caption: '' });
+  const [form, setForm] = useState({
+    avatar_id: 'sophie',
+    date: '',
+    platform: 'Instagram',
+    content_type: 'Reel',
+    caption: '',
+    media_url: '',
+    notes: '',
+  });
+  const [filter, setFilter] = useState('All');
 
   const add = () => {
     if (!form.date) return;
-    const item = { ...form, id: `${form.avatar_id}-${form.date}-${form.platform}`, status: 'planned' };
+    const item = {
+      ...form,
+      id: `${form.avatar_id}-${form.date}-${Date.now()}`,
+      status: 'idea',
+    };
     setData({ ...data, calendar: [...data.calendar, item] });
-    setForm({ ...form, caption: '' });
+    setForm({ ...form, caption: '', media_url: '', notes: '' });
   };
+
+  const updateStatus = (id: string, status: string) => {
+    setData({
+      ...data,
+      calendar: data.calendar.map((c) => (c.id === id ? { ...c, status } : c)),
+    });
+  };
+
+  const remove = (id: string) => {
+    setData({ ...data, calendar: data.calendar.filter((c) => c.id !== id) });
+  };
+
+  const copyCaption = (text: string) => {
+    navigator.clipboard.writeText(text);
+  };
+
+  const items = filter === 'All' ? data.calendar : data.calendar.filter((c) => c.avatar_id === filter);
+  const sorted = [...items].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
   return (
     <div>
       <h2 className="text-2xl font-medium mb-4">Calendar</h2>
-      <div className="space-y-2 mb-8">
-        {data.calendar.length === 0 && <p className="text-zinc-500 text-sm">No items yet.</p>}
-        {data.calendar.map((c) => (
-          <div key={c.id} className="text-sm border-b border-zinc-800 py-2">
-            <span className="text-zinc-400">{c.date}</span> · {c.avatar_id} · {c.platform} · {c.content_type}
-            {c.caption && <div className="text-zinc-500 text-xs mt-1">{c.caption}</div>}
+      <select
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        className="bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 mb-4 text-sm"
+      >
+        <option>All</option>
+        {data.avatars.map((a) => <option key={a.id}>{a.id}</option>)}
+      </select>
+
+      <div className="space-y-3 mb-8">
+        {sorted.length === 0 && <p className="text-zinc-500 text-sm">No items yet.</p>}
+        {sorted.map((c) => (
+          <div key={c.id} className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+            <div className="flex justify-between items-start gap-4">
+              <div className="flex-1">
+                <div className="text-sm font-medium">
+                  {c.date} · {c.avatar_id} · {c.platform} · {c.content_type}
+                </div>
+                {c.caption && <p className="text-sm text-zinc-300 mt-2 whitespace-pre-wrap">{c.caption}</p>}
+                {c.media_url && (
+                  <a href={c.media_url} target="_blank" rel="noreferrer" className="text-xs text-blue-400 hover:underline block mt-1">Media link</a>
+                )}
+                {c.notes && <p className="text-xs text-zinc-500 mt-1">{c.notes}</p>}
+              </div>
+              <div className="flex flex-col gap-2 items-end">
+                <select
+                  value={c.status || 'idea'}
+                  onChange={(e) => updateStatus(c.id, e.target.value)}
+                  className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-xs"
+                >
+                  {['idea', 'ready', 'scheduled', 'posted'].map((st) => <option key={st}>{st}</option>)}
+                </select>
+                {c.caption && (
+                  <button onClick={() => copyCaption(c.caption)} className="text-xs text-zinc-400 hover:text-white">Copy caption</button>
+                )}
+                <button onClick={() => remove(c.id)} className="text-xs text-red-400">Remove</button>
+              </div>
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 max-w-md space-y-3">
-        <h3 className="text-sm font-medium">Add item</h3>
+      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 max-w-lg space-y-3">
+        <h3 className="text-sm font-medium">Add calendar item</h3>
         <select value={form.avatar_id} onChange={(e) => setForm({ ...form, avatar_id: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm">
           {data.avatars.map((a) => <option key={a.id}>{a.id}</option>)}
         </select>
@@ -365,7 +459,74 @@ function Calendar({ data, setData }: { data: Data; setData: (d: Data) => void })
         <select value={form.content_type} onChange={(e) => setForm({ ...form, content_type: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm">
           {['Post', 'Reel', 'Story', 'PPV', 'Custom'].map((t) => <option key={t}>{t}</option>)}
         </select>
-        <textarea placeholder="Caption / notes" value={form.caption} onChange={(e) => setForm({ ...form, caption: e.target.value })} rows={2} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <input placeholder="Media URL (image or reel)" value={form.media_url} onChange={(e) => setForm({ ...form, media_url: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <textarea placeholder="Caption" value={form.caption} onChange={(e) => setForm({ ...form, caption: e.target.value })} rows={3} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <input placeholder="Notes (optional)" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <button onClick={add} className="bg-white text-black text-sm px-4 py-1.5 rounded-md font-medium">Add</button>
+      </div>
+    </div>
+  );
+}
+
+function Vault({ data, setData }: { data: Data; setData: (d: Data) => void }) {
+  const [form, setForm] = useState({ avatar_id: 'sophie', type: 'image', url: '', label: '', notes: '' });
+  const [filter, setFilter] = useState('All');
+
+  const add = () => {
+    if (!form.url) return;
+    const item = { ...form, id: `vault-${Date.now()}` };
+    setData({ ...data, vault: [...(data.vault || []), item] });
+    setForm({ ...form, url: '', label: '', notes: '' });
+  };
+
+  const remove = (id: string) => {
+    setData({ ...data, vault: (data.vault || []).filter((v) => v.id !== id) });
+  };
+
+  const items = filter === 'All' ? (data.vault || []) : (data.vault || []).filter((v) => v.avatar_id === filter);
+
+  return (
+    <div>
+      <h2 className="text-2xl font-medium mb-4">Vault</h2>
+      <p className="text-sm text-zinc-500 mb-4">Store links to images and reels. Attach them to calendar items when ready.</p>
+
+      <select
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        className="bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 mb-4 text-sm"
+      >
+        <option>All</option>
+        {data.avatars.map((a) => <option key={a.id}>{a.id}</option>)}
+      </select>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        {items.map((v) => (
+          <div key={v.id} className="bg-zinc-900 border border-zinc-800 rounded-lg p-3">
+            {v.type === 'image' && v.url && (
+              <img src={v.url} alt="" className="w-full h-32 object-cover rounded mb-2" onError={(e) => (e.currentTarget.style.display = 'none')} />
+            )}
+            <div className="text-sm font-medium">{v.label || 'Untitled'}</div>
+            <div className="text-xs text-zinc-500">{v.avatar_id} · {v.type}</div>
+            {v.notes && <p className="text-xs text-zinc-400 mt-1">{v.notes}</p>}
+            <a href={v.url} target="_blank" rel="noreferrer" className="text-xs text-blue-400 hover:underline block mt-1">Open</a>
+            <button onClick={() => remove(v.id)} className="text-xs text-red-400 mt-1">Remove</button>
+          </div>
+        ))}
+        {items.length === 0 && <p className="text-zinc-500 text-sm col-span-full">No assets in vault yet.</p>}
+      </div>
+
+      <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 max-w-md space-y-3">
+        <h3 className="text-sm font-medium">Add to vault</h3>
+        <select value={form.avatar_id} onChange={(e) => setForm({ ...form, avatar_id: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm">
+          {data.avatars.map((a) => <option key={a.id}>{a.id}</option>)}
+        </select>
+        <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm">
+          <option value="image">Image</option>
+          <option value="reel">Reel / Video</option>
+        </select>
+        <input placeholder="Label" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <input placeholder="https://... URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
+        <input placeholder="Notes (optional)" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full bg-zinc-800 border border-zinc-700 rounded px-2 py-1.5 text-sm" />
         <button onClick={add} className="bg-white text-black text-sm px-4 py-1.5 rounded-md font-medium">Add</button>
       </div>
     </div>
