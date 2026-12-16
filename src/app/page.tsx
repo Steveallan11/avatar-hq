@@ -60,7 +60,7 @@ const INITIAL_DATA = {
     {
       id: 'example-sophie-ig',
       avatar_id: 'sophie',
-      date: new Date().toISOString().slice(0, 10),
+      date: '2026-12-16',
       platform: 'Instagram',
       content_type: 'Reel',
       caption: 'morning balcony view · still settling in',
@@ -156,8 +156,11 @@ export default function Home() {
 }
 
 function Overview({ data }: { data: Data }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const todays = data.calendar.filter((c) => c.date === today);
+  const [today, setToday] = useState('');
+  useEffect(() => {
+    setToday(new Date().toISOString().slice(0, 10));
+  }, []);
+  const todays = today ? data.calendar.filter((c) => c.date === today) : [];
 
   return (
     <div>
